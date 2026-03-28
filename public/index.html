@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0f1115" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+  <title>OpenClaw 模型切换器</title>
+  <style>
+    html { scroll-behavior: smooth; }
+    body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial; margin: 0; background: #0f1115; color: #e8eaed; }
+    .page { max-width: 1380px; margin: 0 auto; padding: 24px 28px 40px; }
+    .layout { display:grid; grid-template-columns: 220px 1fr; gap:16px; align-items:start; }
+    .side-nav { position: sticky; top: 16px; }
+    .side-nav .card { padding: 12px; }
+    .side-nav a { display:block; text-decoration:none; margin-top:8px; padding:8px 10px; border-radius:8px; border:1px solid #2f3846; background:#0e131b; color:#dbe5f5; }
+    .side-nav a:hover { background:#1f2937; }
+    .side-nav a.active { border-color:#3b82f6; background:#1e293b; color:#bfdbfe; }
+    .side-nav .nav-action { cursor:pointer; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .side-nav { position: static; }
+    }
+    .card { background: #171a21; border: 1px solid #2a2f3a; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .hidden { display:none !important; }
+    h1 { margin-top: 0; font-size: 22px; }
+    h3 { margin: 0 0 10px; }
+    label { display:block; margin: 10px 0 6px; color:#b6c2d1; }
+    input, select { width: 100%; padding: 10px; border-radius: 8px; border:1px solid #2f3846; background:#0e131b; color:#e8eaed; }
+    button { margin-right: 10px; margin-top: 10px; padding: 9px 12px; border:0; border-radius:8px; background:#3b82f6; color:#fff; cursor:pointer; }
+    button.secondary { background:#334155; }
+    button.warn { background:#b45309; }
+    table { width:100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #2a2f3a; padding: 10px; text-align:left; vertical-align: top; }
+    .muted { color:#97a3b4; font-size: 13px; }
+    .ok { color:#34d399; white-space: pre-wrap; }
+    .err { color:#f87171; white-space: pre-wrap; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .path-row { display:grid; grid-template-columns: minmax(220px, 380px) auto; gap:12px; align-items:end; justify-content:start; }
+    .path-row button { margin-top:0; white-space: nowrap; }
+    .pill { display:inline-block; border: 1px solid #334155; border-radius: 999px; padding: 2px 8px; font-size: 12px; color: #a5b4fc; margin-left: 8px; }
+    .fallback-item { display:flex; gap: 8px; margin-bottom: 6px; align-items:center; justify-content:flex-start; }
+    .fallback-item select { width: min(50%, 520px); min-width:220px; flex: 0 0 auto; }
+    .fallback-item button { margin-top:0; background:#7f1d1d; }
+
+    .fallbacks .fallback-item { margin-bottom: 4px; }
+    td .add-fb { margin-top: 6px; display:inline-block; margin-left: calc(min(50%, 520px) + 8px); }
+
+    @media (max-width: 960px) {
+      td .add-fb { margin-left: 0; }
+    }
+
+    .provider-card { border:1px solid #2a2f3a; border-radius:8px; padding:12px; margin-top:10px; }
+    .provider-head { display:grid; grid-template-columns: 1fr 1fr auto; gap:10px; align-items:end; }
+    .provider-panel { margin-top: 12px; border:1px solid #2a2f3a; border-radius:8px; padding:8px; }
+    .provider-panel > summary { cursor:pointer; user-select:none; color:#cdd6e5; }
+    .provider-lists { margin-top:10px; margin-left:24px; display:flex; gap:0; align-items:stretch; }
+    .model-list-wrap { border:1px solid #2a2f3a; border-radius:8px; padding:8px; min-height:220px; width:40%; max-width:none; }
+    .model-list-wrap + .model-list-wrap { margin-left:0; }
+    @media (max-width: 960px) {
+      .provider-lists { display:block; }
+      .model-list-wrap { width:100%; margin-bottom:10px; }
+    }
+    .model-list-title { font-size:13px; color:#b6c2d1; margin-bottom:6px; }
+    .model-list { max-height:280px; overflow:auto; background:#0e131b; border:1px solid #2f3846; border-radius:6px; padding:6px; }
+    .model-item { font-size:13px; padding:6px 8px; border-radius:6px; margin-bottom:4px; background:#111827; border:1px solid #263043; cursor:pointer; word-break: break-all; }
+    .model-item:hover { background:#1f2937; }
+    .model-item.selected { border-color:#22c55e; background:#13281a; }
+    .add-custom-row { display:grid; grid-template-columns: minmax(220px, 520px) auto; gap:8px; margin-top:8px; justify-content:start; }
+
+    #cfgPathInput,
+    #defaultPrimary,
+    .fallback-item select,
+    .primary-cell select,
+    .provider-id,
+    .provider-type,
+    .custom-model-input {
+      width: min(50%, 520px);
+      min-width: 220px;
+    }
+
+    @media (max-width: 960px) {
+      #cfgPathInput,
+      #defaultPrimary,
+      .fallback-item select,
+      .primary-cell select,
+      .provider-id,
+      .provider-type,
+      .custom-model-input {
+        width: 100%;
+        min-width: 0;
+      }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: #171a21;
+      border: 1px solid #2a2f3a;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+    .modal h3 { margin: 0 0 12px; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="page" id="appPage">
+    <div class="card" style="display:flex;gap:10px;align-items:center;justify-content:flex-end;">
+      <label id="langLabel" for="langSelect" style="margin:0;">语言</label>
+      <select id="langSelect" style="width:180px;min-width:180px;">
+        <option value="zh-CN">简体中文</option>
+        <option value="en-US">English</option>
+      </select>
+    </div>
+
+    <div class="card" id="loginCard">
+      <h3 id="loginTitle">登录</h3>
+      <label id="loginPasswordLabel" for="loginPassword">访问密码</label>
+      <input id="loginPassword" type="password" placeholder="输入访问密码" />
+      <button id="btnLogin">登录</button>
+      <div class="muted" id="loginMsg" style="margin-top:8px;"></div>
+    </div>
+
+    <div id="mainApp" class="hidden">
+      <h1 id="mainTitle">OpenClaw 模型切换器 <span class="pill" id="fmtPill"></span></h1>
+
+      <div class="layout">
+      <aside class="side-nav">
+        <div class="card">
+          <h3 id="quickNavTitle">快速导航</h3>
+          <a id="navConfig" href="#section-config">配置文件</a>
+          <a id="navProviders" href="#section-providers">AI 供应商管理</a>
+          <a id="navDefaultModel" href="#section-default-model">主模型管理</a>
+          <a id="navAgents" href="#section-agents">Agents 模型管理</a>
+          <a id="navGateway" href="#section-gateway">重启网关生效</a>
+          <a id="navChangePassword" href="#" class="nav-action">修改密码</a>
+          <a id="navLogout" href="#" class="nav-action">退出登录</a>
+        </div>
+      </aside>
+
+      <main>
+        <div class="card" id="section-config">
+          <h3 id="configTitle">配置文件</h3>
+          <div class="path-row">
+            <div>
+              <label id="configPathLabel" for="cfgPathInput">配置文件路径（可编辑）</label>
+              <input id="cfgPathInput" placeholder="如 /root/.openclaw/openclaw.json" />
+            </div>
+            <button id="btnApplyConfigPath" class="secondary">应用路径并重载</button>
+          </div>
+          <div class="muted" style="margin-top:8px;"><span id="currentLoadedLabel">当前加载：</span><span id="cfgPath">加载中...</span></div>
+        </div>
+
+        <div class="card" id="section-providers">
+          <h3 id="providersTitle">AI 供应商管理</h3>
+          <div class="muted" id="providersHint">每个供应商模型分左右两栏：左侧已配置模型（双击删除），右侧供应商同步模型（双击添加到左侧）。模型面板可收起。</div>
+          <div id="providersWrap"></div>
+          <button id="btnAddProvider" class="secondary">+ 添加供应商</button>
+        </div>
+
+        <div class="card" id="section-default-model">
+          <h3 id="defaultModelTitle">主模型管理</h3>
+          <div class="row">
+            <div>
+              <label id="defaultPrimaryLabel" for="defaultPrimary">默认主模型（primary）</label>
+              <select id="defaultPrimary"></select>
+            </div>
+            <div>
+              <label id="defaultFallbackLabel">默认备用模型（fallbacks）</label>
+              <div id="defaultFallbacks"></div>
+              <button id="btnAddDefaultFallback" class="secondary">+ 添加备用模型</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="section-agents">
+          <h3 id="agentsTitle">Agents 模型管理</h3>
+          <div class="muted" id="agentsHint">Agent 主模型留空 = 继承默认模型；支持为每个 Agent 配置独立备用模型列表。</div>
+          <table>
+            <thead>
+              <tr>
+                <th id="thIndex">#</th>
+                <th id="thAgentId">Agent ID</th>
+                <th id="thPrimary">主模型 (primary)</th>
+                <th id="thFallbacks">备用模型 (fallbacks)</th>
+              </tr>
+            </thead>
+            <tbody id="agentsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div>
+            <button id="btnReload" class="secondary">刷新</button>
+            <button id="btnSave">保存当前配置</button>
+            <button id="btnApplyDefault" class="secondary">默认模型应用到全部 Agent</button>
+            <button id="btnRestore" class="warn">恢复上一次备份</button>
+          </div>
+          <div id="msg" class="muted" style="margin-top:10px;"></div>
+        </div>
+
+        <div class="card" id="section-gateway">
+          <h3 id="gatewayTitle">网关操作</h3>
+          <div class="muted" id="gatewayHint">切换/新增模型后通常需要重启 OpenClaw Gateway 才会完全生效。</div>
+          <button id="btnRestartGateway" class="warn">重启 OpenClaw Gateway</button>
+        </div>
+      </main>
+    </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="changePwdModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="changePwdTitle">
+      <h3 id="changePwdTitle">修改密码</h3>
+      <label id="modalOldPasswordLabel" for="modalOldPassword">旧密码</label>
+      <input id="modalOldPassword" type="password" placeholder="当前密码" />
+      <label id="modalNewPasswordLabel" for="modalNewPassword">新密码（至少 8 位）</label>
+      <input id="modalNewPassword" type="password" placeholder="新密码" />
+      <div id="changePwdMsg" class="muted" style="margin-top:8px;"></div>
+      <div class="modal-actions">
+        <button id="btnModalCancel" class="secondary" type="button">取消</button>
+        <button id="btnModalConfirm" type="button">确认修改</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

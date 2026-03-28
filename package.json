@@ -1,0 +1,14 @@
+{
+  "name": "openclaw-model-switcher",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LAN-accessible web GUI to switch OpenClaw agent models quickly",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "@iarna/toml": "^2.2.5"
+  }
+}
